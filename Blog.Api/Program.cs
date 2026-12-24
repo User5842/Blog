@@ -1,3 +1,4 @@
+using Blog.Api.Contracts;
 using OpenAI.Responses;
 using System.Diagnostics;
 
@@ -24,12 +25,30 @@ app.MapGet("/summary", async (ResponsesClient client) =>
     The specifics of how the attack worked are much more technical. Cybersecurity researchers Andrew Northern and Mark Ellzey posted a very thorough account of how the breach appears to have occurred on their blog.
     """;
 
+    var responseOptions = new CreateResponseOptions
+    {
+        Model = "gpt-5.4-mini-2026-03-17"
+    };
+
+    var developerMessage = """
+        Summarize the supplied article.
+        Use no more than three sentences.
+        Maintain a neutral, professional tone.
+        Preserve factual accuracy.
+        Avoid introducing information absent from the article.
+        Return only the summary.
+    """;
+
+    responseOptions.InputItems.Add(
+        ResponseItem.CreateDeveloperMessageItem(developerMessage)
+    );
+    responseOptions.InputItems.Add(
+        ResponseItem.CreateUserMessageItem(blogArticle)
+    );
+
     var stopwatch = Stopwatch.StartNew();
 
-    var response = await client.CreateResponseAsync(
-        "gpt-5.4-mini-2026-03-17",
-        $"Please summarize: {blogArticle}"
-    );
+    var response = await client.CreateResponseAsync(responseOptions);
 
     stopwatch.Stop();
 
@@ -39,11 +58,39 @@ app.MapGet("/summary", async (ResponsesClient client) =>
 
     var outputText = response.Value.GetOutputText();
 
+    var translationOptions = new CreateResponseOptions
+    {
+        Model = "gpt-5.4-mini-2026-03-17"
+    };
+
+    var translationDeveloperMessage = """
+        Translate text into the requested language.
+        Preserve the original meaning.
+        Maintain the original tone.
+        Avoid introducing additional information.
+        Return only the translated text.
+    """;
+
+    translationOptions.InputItems.Add(
+        ResponseItem.CreateDeveloperMessageItem(translationDeveloperMessage)
+    );
+    translationOptions.InputItems.Add(
+        ResponseItem.CreateAssistantMessageItem(outputText)
+    );
+    translationOptions.InputItems.Add(
+        ResponseItem.CreateUserMessageItem("Translate the previous summary into Spanish.")
+    );
+
+    var translationResponse = await client.CreateResponseAsync(translationOptions);
+
+    var translationText = translationResponse.Value.GetOutputText();
+
     return TypedResults.Ok(
-        new
+        new SummaryResponse
         {
             Summary = outputText,
-            Usage = new
+            Translation = translationText,
+            Usage = new UsageResponse
             {
                 InputTokens = inputTokenCount,
                 OutputTokens = outputTokenCount,
