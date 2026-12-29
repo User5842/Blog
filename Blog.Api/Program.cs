@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Mime;
 
 using Blog.Api.Contracts;
 using Blog.Api.Entities;
@@ -9,11 +10,25 @@ using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddOpenApi();
+builder.Services.AddValidation();
+
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "Blog API");
+    });
+}
 
 var posts = new Dictionary<int, Post>();
 
-app.MapGet("/posts/{id}", Results<Ok<PostResponse>, ProblemHttpResult> (int id) => !posts.TryGetValue(id, out var post)
+var postsGroup = app.MapGroup("/posts").WithTags("Posts");
+
+postsGroup.MapGet("/{id}", Results<Ok<PostResponse>, ProblemHttpResult> (int id) => !posts.TryGetValue(id, out var post)
         ? TypedResults.Problem(new ProblemDetails
         {
             Detail = $"Post {id} cannot be found.",
@@ -22,9 +37,9 @@ app.MapGet("/posts/{id}", Results<Ok<PostResponse>, ProblemHttpResult> (int id) 
             Title = "Post not found",
             Type = "http://localhost/problems/post-not-found"
         })
-        : TypedResults.Ok(post.ToPostResponse()));
+        : TypedResults.Ok(post.ToPostResponse())).ProducesProblem(404);
 
-app.MapPost("/posts", (PostRequest request) =>
+postsGroup.MapPost("/", (PostRequest request) =>
 {
     var post = new Post
     {
