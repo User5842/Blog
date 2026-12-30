@@ -485,3 +485,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Blog API local SQLite database and sidecar files
+/Blog.Api/blog.db
+/Blog.Api/blog.db-wal
+/Blog.Api/blog.db-shm
+/Blog.Api/blog.db-journal
